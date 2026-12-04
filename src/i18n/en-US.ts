@@ -115,6 +115,8 @@ export default {
     findPrev: 'Previous',
     clearScreen: 'Clear',
     fontSize: 'Font Size',
+    autoKeepaliveOn: 'Auto keepalive ON (prevents SSH disconnect, click to turn off)',
+    autoKeepaliveOff: 'Auto keepalive (periodically sends heartbeat to prevent SSH disconnect)',
     fullscreen: 'Fullscreen',
     exitFullscreen: 'Exit Fullscreen',
     splitHorizontal: 'Split Horizontally',

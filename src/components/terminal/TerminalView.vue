@@ -13,11 +13,10 @@ import {
   Eraser,
   Maximize2,
   Minimize2,
+  RefreshCw,
   Rows2,
   Search,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-vue-next';
 import Input from '@/components/ui/Input.vue';
 import Button from '@/components/ui/Button.vue';
@@ -52,6 +51,11 @@ const sessionStore = useSessionStore();
 const containerRef = ref<HTMLDivElement | null>(null);
 const showSearch = ref(false);
 const searchText = ref('');
+
+const currentSession = computed(
+  () => sessionStore.sessions.find((s) => s.id === props.sessionId) ?? null,
+);
+const autoKeepaliveEnabled = computed(() => Boolean(currentSession.value?.autoKeepalive));
 
 let terminal: Terminal | null = null;
 let fitAddon: FitAddon | null = null;
@@ -272,21 +276,21 @@ onBeforeUnmount(() => {
         <Button
           variant="ghost"
           size="icon"
-          class="h-6 w-6"
-          :title="t('terminal.fontSize')"
-          @click="settings.fontSize = Math.max(10, settings.fontSize - 1)"
+          class="relative h-6 w-6"
+          :class="
+            autoKeepaliveEnabled
+              ? 'bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/20 hover:text-emerald-400'
+              : ''
+          "
+          :title="autoKeepaliveEnabled ? t('terminal.autoKeepaliveOn') : t('terminal.autoKeepaliveOff')"
+          :aria-pressed="autoKeepaliveEnabled"
+          @click.stop="sessionStore.toggleAutoKeepalive(props.sessionId)"
         >
-          <ZoomOut class="h-3.5 w-3.5" />
-        </Button>
-        <span class="w-7 text-center font-mono text-[11px]">{{ settings.fontSize }}</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-6 w-6"
-          :title="t('terminal.fontSize')"
-          @click="settings.fontSize = Math.min(24, settings.fontSize + 1)"
-        >
-          <ZoomIn class="h-3.5 w-3.5" />
+          <RefreshCw class="h-3.5 w-3.5" :class="autoKeepaliveEnabled ? 'animate-spin [animation-duration:6s]' : ''" />
+          <span
+            v-if="autoKeepaliveEnabled"
+            class="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400"
+          />
         </Button>
       </div>
 

@@ -470,6 +470,16 @@ impl SshManager {
         Ok(())
     }
 
+    /// 发送 SSH 协议层保活心跳包（keepalive@openssh.com），防止空闲连接被服务端或网关断开
+    pub async fn send_keepalive(&self, session_id: &str) -> AppResult<()> {
+        let session = self.get_session(session_id).await?;
+        tokio::time::timeout(Duration::from_secs(10), session.handle.send_ping())
+            .await
+            .map_err(|_| AppError::Ssh("SSH 保活心跳超时".into()))?
+            .map_err(|e| AppError::Ssh(format!("SSH 保活心跳发送失败: {e}")))?;
+        Ok(())
+    }
+
     pub async fn disconnect(&self, session_id: &str) -> AppResult<()> {
         let entry = {
             let mut guard = self.sessions.write().await;

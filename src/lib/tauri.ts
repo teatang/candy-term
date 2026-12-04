@@ -126,6 +126,10 @@ export const tauriApi = {
     return callBackend<void>('ssh_resize_pty', { sessionId, cols, rows });
   },
 
+  async sendKeepalive(sessionId: string): Promise<void> {
+    return callBackend<void>('ssh_send_keepalive', { sessionId });
+  },
+
   async disconnectSession(sessionId: string): Promise<void> {
     return callBackend<void>('ssh_disconnect', { sessionId });
   },

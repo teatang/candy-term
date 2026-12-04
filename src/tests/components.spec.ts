@@ -142,13 +142,18 @@ describe('Vue 核心 UI 组件集成测试', () => {
     expect(wrapper.findAll('[data-split-divider]')).toHaveLength(1);
   });
 
-  it('TerminalView 渲染全屏、左右分屏、上下分屏与关闭分屏按钮并触发事件', async () => {
+  it('TerminalView 渲染全屏、左右分屏、上下分屏、关闭分屏与自动刷新保活按钮且不渲染字号调整按钮', async () => {
     const settingsStore = useSettingsStore();
     settingsStore.setLocale('zh-CN');
+    const sessionStore = useSessionStore();
+    const host = createEmptyHost();
+    host.name = 'Keepalive Node';
+    host.host = '10.0.0.2';
+    const session = await sessionStore.openSession(host, [host]);
 
     const wrapper = mount(TerminalView, {
       props: {
-        sessionId: 's-1',
+        sessionId: session.id,
         visible: true,
         focused: true,
         isFullscreen: false,
@@ -156,6 +161,19 @@ describe('Vue 核心 UI 组件集成测试', () => {
       },
       global: { plugins: [pinia, i18n] },
     });
+
+    // 不再渲染分屏上的字号调整按钮
+    expect(wrapper.find('button[title="字体大小"]').exists()).toBe(false);
+
+    // 切换自动刷新保活按钮
+    const keepaliveBtn = wrapper.find('button[title*="自动刷新保活"]');
+    expect(keepaliveBtn.exists()).toBe(true);
+    expect(session.autoKeepalive).toBe(false);
+    await keepaliveBtn.trigger('click');
+    expect(session.autoKeepalive).toBe(true);
+    expect(wrapper.find('button[title*="自动刷新保活已开启"]').exists()).toBe(true);
+    await keepaliveBtn.trigger('click');
+    expect(session.autoKeepalive).toBe(false);
 
     await wrapper.find('button[title="全屏显示"]').trigger('click');
     await wrapper.find('button[title="左右分屏"]').trigger('click');

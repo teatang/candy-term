@@ -110,6 +110,11 @@ pub async fn ssh_resize_pty(
 }
 
 #[tauri::command]
+pub async fn ssh_send_keepalive(state: State<'_, AppState>, session_id: String) -> AppResult<()> {
+    state.ssh.send_keepalive(&session_id).await
+}
+
+#[tauri::command]
 pub async fn ssh_disconnect(state: State<'_, AppState>, session_id: String) -> AppResult<()> {
     state.ssh.disconnect(&session_id).await
 }

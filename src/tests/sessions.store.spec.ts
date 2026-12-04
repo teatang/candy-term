@@ -143,4 +143,63 @@ describe('useSessionStore 与 useSnippetStore 会话及命令管理', () => {
       sftpSpy.mockRestore();
     }
   });
+
+  it('开启自动刷新保活后会定时发送 SSH 心跳并在关闭或关闭会话时清理定时器', async () => {
+    vi.useFakeTimers();
+    const runtimeSpy = vi.spyOn(tauriMod, 'isTauriRuntime').mockReturnValue(true);
+    const connectSpy = vi.spyOn(tauriMod.tauriApi, 'connectSession').mockResolvedValue();
+    const disconnectSpy = vi.spyOn(tauriMod.tauriApi, 'disconnectSession').mockResolvedValue();
+    const keepaliveSpy = vi.spyOn(tauriMod.tauriApi, 'sendKeepalive').mockResolvedValue();
+    const listenSpy = vi
+      .spyOn(tauriMod.tauriApi, 'onTerminalOutput')
+      .mockResolvedValue(() => {});
+    const statusSpy = vi
+      .spyOn(tauriMod.tauriApi, 'onSessionStatus')
+      .mockResolvedValue(() => {});
+    const keySpy = vi
+      .spyOn(tauriMod.tauriApi, 'onHostKeyChallenge')
+      .mockResolvedValue(() => {});
+    const sftpSpy = vi
+      .spyOn(tauriMod.tauriApi, 'onSftpProgress')
+      .mockResolvedValue(() => {});
+
+    try {
+      const sessionStore = useSessionStore();
+      const host = createEmptyHost();
+      host.name = 'Keepalive Target';
+      host.host = '10.20.30.40';
+
+      const session = await sessionStore.openSession(host, [host]);
+      expect(session.autoKeepalive).toBe(false);
+
+      expect(sessionStore.toggleAutoKeepalive(session.id)).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(keepaliveSpy).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(keepaliveSpy).toHaveBeenCalledTimes(2);
+
+      expect(sessionStore.toggleAutoKeepalive(session.id)).toBe(false);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(keepaliveSpy).toHaveBeenCalledTimes(2);
+
+      // 重新开启后关闭会话应自动清理定时器
+      sessionStore.toggleAutoKeepalive(session.id);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(keepaliveSpy).toHaveBeenCalledTimes(3);
+      await sessionStore.closeSession(session.id);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(keepaliveSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      runtimeSpy.mockRestore();
+      connectSpy.mockRestore();
+      disconnectSpy.mockRestore();
+      keepaliveSpy.mockRestore();
+      listenSpy.mockRestore();
+      statusSpy.mockRestore();
+      keySpy.mockRestore();
+      sftpSpy.mockRestore();
+    }
+  });
 });

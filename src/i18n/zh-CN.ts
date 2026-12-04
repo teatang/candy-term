@@ -115,6 +115,8 @@ export default {
     findPrev: '上一个',
     clearScreen: '清屏',
     fontSize: '字体大小',
+    autoKeepaliveOn: '自动刷新保活已开启（防 SSH 断开，点击关闭）',
+    autoKeepaliveOff: '自动刷新保活（开启后定时发送心跳防止 SSH 断开）',
     fullscreen: '全屏显示',
     exitFullscreen: '退出全屏',
     splitHorizontal: '左右分屏',

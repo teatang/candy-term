@@ -44,6 +44,7 @@ pub fn run() {
             commands::ssh_respond_host_key,
             commands::ssh_write_input,
             commands::ssh_resize_pty,
+            commands::ssh_send_keepalive,
             commands::ssh_disconnect,
             commands::sftp_list_dir,
             commands::sftp_upload_file,

@@ -54,6 +54,8 @@ export const useSessionStore = defineStore('sessions', () => {
 
   const outputSinks = new Map<string, OutputSink>();
   const bufferedOutputs = new Map<string, string[]>();
+  const keepaliveTimers = new Map<string, ReturnType<typeof setInterval>>();
+  const KEEPALIVE_INTERVAL_MS = 15_000;
   let listenersInitialized = false;
 
   /**
@@ -94,9 +96,11 @@ export const useSessionStore = defineStore('sessions', () => {
         target.status = status;
         target.errorMessage = message;
         if (status === 'disconnected') {
+          stopKeepaliveTimer(sessionId);
           const text = message || i18n.global.t('terminal.disconnectedMessage');
           emitOutputChunk(sessionId, `\r\n\x1b[90m• ${text}\x1b[0m\r\n`);
         } else if (status === 'error') {
+          stopKeepaliveTimer(sessionId);
           const text = message || i18n.global.t('terminal.status.error');
           emitOutputChunk(sessionId, `\r\n\x1b[31m✖ ${text}\x1b[0m\r\n`);
         }
@@ -160,6 +164,9 @@ export const useSessionStore = defineStore('sessions', () => {
 
     if (!isTauriRuntime()) {
       session.status = 'connected';
+      if (session.autoKeepalive) {
+        startKeepaliveTimer(session.id);
+      }
       const welcome =
         `\x1b[38;5;212m🍬 candy-term preview shell\x1b[0m (${targetLabel})\r\n` +
         `\x1b[90mNote: Browser preview mode active. Launch via \`pnpm tauri dev\` for native Rust SSH/SFTP.\x1b[0m\r\n\r\n` +
@@ -171,6 +178,9 @@ export const useSessionStore = defineStore('sessions', () => {
     try {
       await tauriApi.connectSession(session.id, host, allHosts, cols, rows);
       session.status = 'connected';
+      if (session.autoKeepalive) {
+        startKeepaliveTimer(session.id);
+      }
       emitOutputChunk(
         session.id,
         `\x1b[32m✓ ${i18n.global.t('terminal.connectedMessage', { target: targetLabel })}\x1b[0m\r\n`,
@@ -216,6 +226,7 @@ export const useSessionStore = defineStore('sessions', () => {
       username: host.username,
       color: host.color,
       status: 'connecting',
+      autoKeepalive: false,
       sftpActivated: false,
       sftpPath: '.',
       sftpEntries: [],
@@ -226,7 +237,50 @@ export const useSessionStore = defineStore('sessions', () => {
     };
   }
 
+  function stopKeepaliveTimer(sessionId: string): void {
+    const timer = keepaliveTimers.get(sessionId);
+    if (timer) {
+      clearInterval(timer);
+      keepaliveTimers.delete(sessionId);
+    }
+  }
+
+  async function sendKeepalivePing(sessionId: string): Promise<void> {
+    const session = sessions.value.find((s) => s.id === sessionId);
+    if (!session || session.status !== 'connected' || !isTauriRuntime()) return;
+    try {
+      await tauriApi.sendKeepalive(sessionId);
+    } catch {
+      // 保活探针失败时交由连接状态事件或下次重试处理，避免未捕获异常
+    }
+  }
+
+  function startKeepaliveTimer(sessionId: string): void {
+    stopKeepaliveTimer(sessionId);
+    void sendKeepalivePing(sessionId);
+    const timer = setInterval(() => {
+      void sendKeepalivePing(sessionId);
+    }, KEEPALIVE_INTERVAL_MS);
+    keepaliveTimers.set(sessionId, timer);
+  }
+
+  /**
+   * 切换指定分屏会话的自动刷新保活开关（防止 SSH 空闲断开）
+   */
+  function toggleAutoKeepalive(sessionId: string): boolean {
+    const session = sessions.value.find((s) => s.id === sessionId);
+    if (!session) return false;
+    session.autoKeepalive = !session.autoKeepalive;
+    if (session.autoKeepalive) {
+      startKeepaliveTimer(sessionId);
+    } else {
+      stopKeepaliveTimer(sessionId);
+    }
+    return session.autoKeepalive;
+  }
+
   async function cleanupSingleSession(sessionId: string): Promise<void> {
+    stopKeepaliveTimer(sessionId);
     if (isTauriRuntime()) {
       try {
         await tauriApi.disconnectSession(sessionId);
@@ -623,6 +677,7 @@ export const useSessionStore = defineStore('sessions', () => {
     sendInput,
     broadcastCommand,
     resizeSession,
+    toggleAutoKeepalive,
     closeSession,
     resolveHostKeyChallenge,
     activateSftp,

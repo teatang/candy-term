@@ -162,6 +162,7 @@ export interface TerminalSession {
   color: string;
   status: SessionStatus;
   errorMessage?: string;
+  autoKeepalive: boolean;
   sftpActivated: boolean;
   sftpPath: string;
   sftpEntries: SftpEntry[];
